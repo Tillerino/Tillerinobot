@@ -25,4 +25,9 @@ public class CustomTestContainer extends GenericContainer<CustomTestContainer> {
     private void setUpLogging() {
         withLogConsumer(frame -> logs.add(frame.getUtf8StringWithoutLineEnding()));
     }
+
+    @Override
+    public void start() {
+        SerializedContainerStarts.start(super::start);
+    }
 }

@@ -7,6 +7,8 @@ public class DockerNetwork {
     public static final Network NETWORK = createReusableNetwork("ppaddict-test-containers");
 
     public static Network createReusableNetwork(String name) {
+        SerializedContainerStarts.start(() -> DockerClientFactory.instance().client());
+
         String id = DockerClientFactory.instance().client().listNetworksCmd().exec().stream()
                 .filter(network -> network.getName().equals(name)
                         && network.getLabels().equals(DockerClientFactory.DEFAULT_LABELS))

@@ -27,6 +27,7 @@ import org.mockito.Mockito;
 import org.tillerino.osuApiModel.v2.TokenHelper.TokenCache;
 import org.tillerino.ppaddict.util.Clock;
 import org.tillerino.ppaddict.util.DockerNetwork;
+import org.tillerino.ppaddict.util.SerializedContainerStarts;
 import org.wiremock.integrations.testcontainers.WireMockContainer;
 import tillerino.tillerinobot.*;
 import tillerino.tillerinobot.diff.sandoku.SanDoku;
@@ -68,7 +69,7 @@ public class WireMockDocker implements BeforeEachCallback, AfterEachCallback {
     private static final WireMock CLIENT;
 
     static {
-        WIRE_MOCK.start();
+        SerializedContainerStarts.start(WIRE_MOCK::start);
         System.out.println(WIRE_MOCK.getMappedPort(8080));
         CLIENT = new WireMock(WIRE_MOCK.getHost(), WIRE_MOCK.getMappedPort(8080));
     }

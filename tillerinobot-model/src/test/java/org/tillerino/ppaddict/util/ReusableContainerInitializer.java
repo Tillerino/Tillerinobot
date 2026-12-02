@@ -13,8 +13,8 @@ public class ReusableContainerInitializer<T extends GenericContainer<T>> {
 
     private String initializedId = null;
 
-    public T start() {
-        container.start();
+    public synchronized T start() {
+        SerializedContainerStarts.start(container::start);
         if (!Objects.equals(initializedId, container.getContainerId())) {
             try {
                 initialize.accept(container);
