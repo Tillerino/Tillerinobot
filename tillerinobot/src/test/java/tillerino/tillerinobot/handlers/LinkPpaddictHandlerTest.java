@@ -39,6 +39,7 @@ public class LinkPpaddictHandlerTest {
 
     @Test
     public void testPatreon() throws Exception {
+        waitUntilClockAdvances();
         doReturn("yeah").when(backend).tryLinkToPatreon(eq("12345678901234567890123456789012"), eq(user(12345, "usr")));
         assertThat(handler.handle("12345678901234567890123456789012", user(12345, "usr"), null, null))
                 .isInstanceOfSatisfying(Success.class, s -> assertThat((Object) s)
@@ -63,5 +64,12 @@ public class LinkPpaddictHandlerTest {
         user.setUserId(id);
         user.setUserName(name);
         return user;
+    }
+
+    private static void waitUntilClockAdvances() {
+        long now = System.currentTimeMillis();
+        while (System.currentTimeMillis() == now) {
+            Thread.onSpinWait();
+        }
     }
 }
