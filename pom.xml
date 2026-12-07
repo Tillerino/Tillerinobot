@@ -53,7 +53,8 @@
         <dagger.version>2.56.2</dagger.version>
         <junit.version>5.13.4</junit.version>
         <jakarta.persistence-api.version>3.2.0</jakarta.persistence-api.version>
-        <jagger.version>0.10.1</jagger.version>
+        <jagger.version>0.10.2</jagger.version>
+        <javapoet.version>0.23.0</javapoet.version>
     </properties>
 
     <dependencyManagement>
@@ -245,6 +246,11 @@
                 <groupId>org.tillerino.jagger</groupId>
                 <artifactId>jagger-processor</artifactId>
                 <version>${jagger.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.palantir.javapoet</groupId>
+                <artifactId>javapoet</artifactId>
+                <version>${javapoet.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.rabbitmq</groupId>

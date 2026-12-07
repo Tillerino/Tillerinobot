@@ -28,7 +28,6 @@ import org.mockito.Mockito;
 import org.tillerino.ppaddict.chat.*;
 import org.tillerino.ppaddict.rabbit.RabbitMqConfiguration;
 import org.tillerino.ppaddict.rabbit.RabbitMqContainer;
-import org.tillerino.ppaddict.rabbit.RabbitRpc;
 import org.tillerino.ppaddict.rabbit.RemoteEventQueue;
 import org.tillerino.ppaddict.util.Result;
 
@@ -49,9 +48,8 @@ public class BotIT {
                         RabbitMqContainer.getAmqpPort(),
                         RabbitMqContainer.getVirtualHost())
                 .newConnection("test");
-        writer = RabbitRpc.remoteCallProxy(connection, GameChatWriter.class, new GameChatWriter.Error.Timeout());
-        gameChatClient =
-                RabbitRpc.remoteCallProxy(connection, GameChatClient.class, new GameChatClient.Error.Timeout());
+        writer = new TestGameChatWriterImpl(connection, new GameChatWriter.Error.Timeout());
+        gameChatClient = new TestGameChatClientImpl(connection, new GameChatClient.Error.Timeout());
         RemoteEventQueue incomingQueue = RabbitMqConfiguration.externalEventQueue(connection);
         incomingQueue.setup();
         incomingQueue.subscribe(incoming::add);

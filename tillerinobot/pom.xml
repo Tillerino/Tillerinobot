@@ -141,6 +141,17 @@
     <build>
         <plugins>
             <plugin>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessorPaths combine.children="append">
+                        <annotationProcessorPath>
+                            <groupId>org.tillerino.osu</groupId>
+                            <artifactId>tillerinobot-rabbit</artifactId>
+                        </annotationProcessorPath>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>com.github.kongchen</groupId>
                 <artifactId>swagger-maven-plugin</artifactId>
                 <!-- mvn -f tillerinobot com.github.kongchen:swagger-maven-plugin:generate && cp tillerinobot/target/generated-swagger/swagger.yaml docs/swagger/swagger.yml -->

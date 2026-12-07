@@ -11,7 +11,6 @@ import org.tillerino.ppaddict.chat.GameChatResponseQueue;
 import org.tillerino.ppaddict.chat.GameChatWriter;
 import org.tillerino.ppaddict.chat.LiveActivity;
 import org.tillerino.ppaddict.rabbit.RabbitMqConfiguration;
-import org.tillerino.ppaddict.rabbit.RabbitRpc;
 import org.tillerino.ppaddict.rabbit.RemoteEventQueue;
 import org.tillerino.ppaddict.rabbit.RemoteLiveActivity;
 import org.tillerino.ppaddict.rabbit.RemoteResponseQueue;
@@ -65,13 +64,13 @@ public interface RabbitQueuesModule {
     @Singleton
     static GameChatWriter gameChatWriter(Connection connection) {
         // !!! This module doesn't automatically start the server side !!!
-        return RabbitRpc.remoteCallProxy(connection, GameChatWriter.class, new GameChatWriter.Error.Timeout());
+        return new RemoteGameChatWriterImpl(connection, new GameChatWriter.Error.Timeout());
     }
 
     @dagger.Provides
     @Singleton
     static GameChatClient gameChatClient(Connection connection) {
         // !!! This module doesn't automatically start the server side !!!
-        return RabbitRpc.remoteCallProxy(connection, GameChatClient.class, new GameChatClient.Error.Timeout());
+        return new RemoteGameChatClientImpl(connection, new GameChatClient.Error.Timeout());
     }
 }

@@ -13,9 +13,7 @@ import com.rabbitmq.client.RpcClientParams;
 import com.rabbitmq.client.RpcServer;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.io.IOException;
-import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.lang.reflect.Type;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,7 +21,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
-import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.NonNull;
@@ -41,46 +38,25 @@ import org.tillerino.ppaddict.util.Result;
 /** Utility for setting up RPCs through RabbitMQ, see also {@link Rpc}. */
 @Slf4j
 public class RabbitRpc {
-    /**
-     * Implements a dynamic proxy which performs RPCs to implement the interfaces methods.
-     *
-     * @param <I> interface must have a single, {@link Rpc}-annotated method.
-     * @return this instance can be used concurrently by multiple threads
-     */
-    public static <I> I remoteCallProxy(Connection connection, Class<I> cls, @NonNull Object timeoutResponse) {
-        InterfaceProps<I> interfaceProps = new InterfaceProps<>(cls, RabbitMqConfiguration.mapper());
-        Validate.isTrue(
-                TypeUtils.isAssignable(timeoutResponse.getClass(), interfaceProps.errorType),
-                "Timeout response must be of type %s but was %s",
-                interfaceProps.errorType,
-                timeoutResponse.getClass());
-        Result<Object, Object> timeoutResult = Result.err(timeoutResponse);
+    public static RpcClient createRpcClient(Connection connection, String queue, int timeoutMillis) throws IOException {
+        Channel channel = connection.createChannel();
+        channel.queueDeclareNoWait(queue, true, false, false, Map.of("x-message-ttl", timeoutMillis));
 
-        Object p = Proxy.newProxyInstance(cls.getClassLoader(), new Class[] {cls}, (proxy, method, args) -> {
-            if (method.isDefault()) {
-                return InvocationHandler.invokeDefault(proxy, method, args);
-            }
+        RpcClientParams params = new RpcClientParams()
+                .channel(channel)
+                .correlationIdSupplier(() -> UUID.randomUUID().toString())
+                .exchange("")
+                .routingKey(queue)
+                .replyTo(channel.queueDeclare().getQueue())
+                .timeout(timeoutMillis);
 
-            MethodProps<I> methodProps = interfaceProps.methods.get(method.getName());
-            RpcClient rpcClient = methodProps.rpcClient(connection);
-            String response;
-            try {
-                // when there are no args, the proxy gets null instead of an empty array :(
-                String request = methodProps.writeJsonRequest(args != null ? args : new Object[0]);
-                response = rpcClient.stringCall(request);
-            } catch (TimeoutException e) {
-                return timeoutResult;
-            }
-            return methodProps.readJsonResponse(response);
-        });
-
-        return (I) p;
+        return new RpcClient(params);
     }
 
     /**
-     * Sets up a RabbitMQ-connected handler for a single RPC.
+     * Sets up a RabbitMQ-connected handler for an RPC interface.
      *
-     * @param <I> interface must have a single, {@link Rpc}-annotated method.
+     * @param <I> interface must have at least one {@link Rpc}-annotated method.
      * @param handler must implement the RPC interface. Note that this can also implement more RPC interfaces, but those
      *     won't be connected by this call.
      * @param errorResponse response in case of an error. This must be of the error type returned by the
@@ -198,14 +174,10 @@ public class RabbitRpc {
         }
 
         static class MethodProps<I> {
-            private final ObjectMapper objectMapper;
             private final Rpc config;
-            private final JavaType jacksonReturnType;
             private final Type errorType;
             private final List<JavaType> argTypes;
             private final Method method;
-
-            RpcClient rpcClient;
 
             MethodProps(Method method, ObjectMapper objectMapper) {
                 this.method = method;
@@ -215,59 +187,14 @@ public class RabbitRpc {
                 Validate.isTrue(method.getReturnType() == Result.class, "%s must return Result.", method);
                 errorType = TypeUtils.getTypeArguments(method.getGenericReturnType(), Result.class)
                         .get(Result.class.getTypeParameters()[1]);
-                this.jacksonReturnType = objectMapper.getTypeFactory().constructType(method.getGenericReturnType());
                 this.argTypes = Stream.of(method.getGenericParameterTypes())
                         .map(objectMapper.getTypeFactory()::constructType)
                         .toList();
-                this.objectMapper = objectMapper;
-            }
-
-            RpcClient rpcClient(Connection connection) throws IOException {
-                if (rpcClient != null) {
-                    return rpcClient;
-                }
-
-                Channel channel = connection.createChannel();
-                declareQueue(channel);
-
-                RpcClientParams params = new RpcClientParams()
-                        .channel(channel)
-                        .correlationIdSupplier(() -> UUID.randomUUID().toString())
-                        .exchange("")
-                        .routingKey(config.queue())
-                        .replyTo(channel.queueDeclare().getQueue())
-                        .timeout(config.timeout());
-
-                return rpcClient = new RpcClient(params);
             }
 
             private void declareQueue(Channel channel) throws IOException {
                 Map<String, Object> args = Map.of("x-message-ttl", config.timeout());
                 channel.queueDeclareNoWait(config.queue(), true, false, false, args);
-            }
-
-            String writeJsonRequest(@NonNull Object[] args) throws JsonProcessingException {
-                ObjectNode tree = objectMapper.createObjectNode();
-                tree.put("method", method.getName());
-                tree.putPOJO("args", args);
-                tree.putPOJO("mdc", MdcUtils.getSnapshot());
-                return objectMapper.writeValueAsString(tree);
-            }
-
-            Object readJsonResponse(String response) throws JsonProcessingException {
-                JsonNode tree = objectMapper.readTree(response);
-                List<String> fieldNames = IteratorUtils.toList(tree.fieldNames());
-
-                JsonNode mdcJson = Validate.notNull(tree.get("mdc"), "Missing field mdc. Fields: %s", fieldNames);
-                MdcSnapshot mdc = objectMapper.treeToValue(mdcJson, MdcSnapshot.class);
-
-                JsonNode argsJson =
-                        Validate.notNull(tree.get("result"), "Missing field result. Fields: %s", fieldNames);
-                Object result = objectMapper.treeToValue(argsJson, jacksonReturnType);
-
-                mdc.apply();
-
-                return result;
             }
         }
 
