@@ -64,8 +64,7 @@ public class WireMockDocker implements BeforeEachCallback, AfterEachCallback {
                                             .toAbsolutePath()
                                             .toString())
                                     .withTarget("/home/wiremock/__files")
-                                    .withType(MountType.BIND)))))
-            .withReuse(true);
+                                    .withType(MountType.BIND)))));
     private static final WireMock CLIENT;
 
     static {
