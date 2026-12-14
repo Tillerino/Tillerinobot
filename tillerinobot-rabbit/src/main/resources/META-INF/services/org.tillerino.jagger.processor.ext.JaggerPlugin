@@ -1,1 +1,2 @@
 org.tillerino.ppaddict.rabbit.jagger.RabbitRpcClientPlugin
+org.tillerino.ppaddict.rabbit.jagger.RabbitRpcServerPlugin

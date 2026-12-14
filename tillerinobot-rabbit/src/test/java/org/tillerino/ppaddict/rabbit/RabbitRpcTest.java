@@ -34,6 +34,8 @@ class RabbitRpcTest {
     @Order(2)
     public final RabbitMqContainerConnection rabbit = new RabbitMqContainerConnection(null);
 
+    private final TestRpcServers servers = new TestRpcServersImpl();
+
     @Test
     public void testTimeout() throws Exception {
         TestSimpleRpc client = new TestSimpleRpcImpl(rabbit.getConnection(), "Timeout");
@@ -52,8 +54,7 @@ class RabbitRpcTest {
                 return Result.ok("x" + arg);
             }
         });
-        RpcServer rpcServer =
-                RabbitRpc.handleRemoteCalls(rabbit.getConnection(), TestSimpleRpc.class, handler, "Error");
+        RpcServer rpcServer = servers.simple(rabbit.getConnection(), handler, "Error");
         exec.submit(rpcServer::mainloop);
 
         // now call is working
@@ -65,9 +66,8 @@ class RabbitRpcTest {
     @Test
     public void testMdc() throws Exception {
         TestSimpleRpc client = new TestSimpleRpcImpl(rabbit.getConnection(), "Timeout");
-        RpcServer rpcServer = RabbitRpc.handleRemoteCalls(
+        RpcServer rpcServer = servers.simple(
                 rabbit.getConnection(),
-                TestSimpleRpc.class,
                 x -> {
                     MDC.put("mdcserverkey", "mdcserverval" + x);
                     return ok("x" + x + MDC.get("mdckey"));
@@ -89,9 +89,8 @@ class RabbitRpcTest {
     @Test
     public void serverSideError() throws Exception {
         TestSimpleRpc client = new TestSimpleRpcImpl(rabbit.getConnection(), "Timeout");
-        RpcServer rpcServer = RabbitRpc.handleRemoteCalls(
+        RpcServer rpcServer = servers.simple(
                 rabbit.getConnection(),
-                TestSimpleRpc.class,
                 x -> {
                     throw new RuntimeException("failure for testing");
                 },
@@ -104,9 +103,8 @@ class RabbitRpcTest {
     @Test
     public void multipleMethods() throws Exception {
         TestMultiRpc client = new TestMultiRpcImpl(rabbit.getConnection(), "Timeout");
-        RpcServer rpcServer = RabbitRpc.handleRemoteCalls(
+        RpcServer rpcServer = servers.multi(
                 rabbit.getConnection(),
-                TestMultiRpc.class,
                 new TestMultiRpc() {
                     @Override
                     public Result<String, String> aSimpleCall(int arg) {
@@ -126,10 +124,32 @@ class RabbitRpcTest {
     }
 
     @Test
+    public void multipleMethodsErrorResponse() throws Exception {
+        TestMultiRpc client = new TestMultiRpcImpl(rabbit.getConnection(), "Timeout");
+        RpcServer rpcServer = servers.multi(
+                rabbit.getConnection(),
+                new TestMultiRpc() {
+                    @Override
+                    public Result<String, String> aSimpleCall(int arg) {
+                        throw new RuntimeException("failure for testing");
+                    }
+
+                    @Override
+                    public Result<Integer, String> parseString(String arg) {
+                        return ok(Integer.valueOf(arg));
+                    }
+                },
+                "Error");
+        exec.submit(rpcServer::mainloop);
+
+        // The server's shared error response is serialized with the other method's response type.
+        assertThat(client.aSimpleCall(1)).isEqualTo(err("Error"));
+    }
+
+    @Test
     public void defaultMethod() throws Exception {
         TestDefaultMethodRpc client = new TestDefaultMethodRpcImpl(rabbit.getConnection(), "Timeout");
-        RpcServer rpcServer = RabbitRpc.handleRemoteCalls(
-                rabbit.getConnection(), TestDefaultMethodRpc.class, x -> ok("x" + x), "Error");
+        RpcServer rpcServer = servers.defaultMethod(rabbit.getConnection(), x -> ok("x" + x), "Error");
         exec.submit(rpcServer::mainloop);
 
         assertThat(client.outer(1)).isEqualTo(ok("x11"));
@@ -138,8 +158,7 @@ class RabbitRpcTest {
     @Test
     public void testNoArgs() throws Exception {
         TestNoArgsRpc client = new TestNoArgsRpcImpl(rabbit.getConnection(), "Timeout");
-        RpcServer rpcServer =
-                RabbitRpc.handleRemoteCalls(rabbit.getConnection(), TestNoArgsRpc.class, () -> ok("x"), "Error");
+        RpcServer rpcServer = servers.noArgs(rabbit.getConnection(), () -> ok("x"), "Error");
         exec.submit(rpcServer::mainloop);
 
         assertThat(client.produceSomething()).isEqualTo(ok("x"));
@@ -148,8 +167,8 @@ class RabbitRpcTest {
     @Test
     public void nonStringArgumentsAndResponses() throws Exception {
         TestEchoRpc.EchoPayload payload = new TestEchoRpc.EchoPayload(42L, "answer");
-        RpcServer rpcServer = RabbitRpc.handleRemoteCalls(
-                rabbit.getConnection(), TestEchoRpc.class, request -> ok(request), new GameChatWriter.Error.Unknown());
+        RpcServer rpcServer =
+                servers.echo(rabbit.getConnection(), request -> ok(request), new GameChatWriter.Error.Unknown());
         exec.submit(rpcServer::mainloop);
 
         TestEchoRpc client = new TestEchoRpcImpl(rabbit.getConnection(), new GameChatWriter.Error.Timeout());
@@ -161,8 +180,7 @@ class RabbitRpcTest {
     @Disabled
     public void sequentialThroughput() throws Exception {
         TestSimpleRpc client = new TestSimpleRpcImpl(rabbit.getConnection(), "Timeout");
-        RpcServer rpcServer =
-                RabbitRpc.handleRemoteCalls(rabbit.getConnection(), TestSimpleRpc.class, x -> ok("x" + x), "Error");
+        RpcServer rpcServer = servers.simple(rabbit.getConnection(), x -> ok("x" + x), "Error");
         exec.submit(rpcServer::mainloop);
 
         long now = System.currentTimeMillis();
@@ -176,8 +194,7 @@ class RabbitRpcTest {
     @Disabled
     public void manyToOneThroughput() throws Exception {
         TestSimpleRpc client = new TestSimpleRpcImpl(rabbit.getConnection(), "Timeout");
-        RpcServer rpcServer =
-                RabbitRpc.handleRemoteCalls(rabbit.getConnection(), TestSimpleRpc.class, x -> ok("x" + x), "Error");
+        RpcServer rpcServer = servers.simple(rabbit.getConnection(), x -> ok("x" + x), "Error");
         exec.submit(rpcServer::mainloop);
 
         long now = System.currentTimeMillis();
@@ -199,8 +216,7 @@ class RabbitRpcTest {
         TestSimpleRpc client = new TestSimpleRpcImpl(rabbit.getConnection(), "Timeout");
         // start 10 servers
         for (int i = 0; i < 10; i++) {
-            RpcServer rpcServer =
-                    RabbitRpc.handleRemoteCalls(rabbit.getConnection(), TestSimpleRpc.class, x -> ok("x" + x), "Error");
+            RpcServer rpcServer = servers.simple(rabbit.getConnection(), x -> ok("x" + x), "Error");
             exec.submit(rpcServer::mainloop);
         }
 
