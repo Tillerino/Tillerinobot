@@ -1,5 +1,6 @@
 package tillerino.tillerinobot.rest;
 
+import jakarta.annotation.Priority;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.WebApplicationException;
@@ -7,7 +8,6 @@ import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.core.Response.Status;
 import java.util.Optional;
-import javax.annotation.Priority;
 import javax.inject.Inject;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;

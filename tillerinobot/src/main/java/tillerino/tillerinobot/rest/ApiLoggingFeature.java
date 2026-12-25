@@ -1,15 +1,13 @@
 package tillerino.tillerinobot.rest;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import jakarta.annotation.Priority;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.container.ContainerResponseContext;
 import jakarta.ws.rs.container.ContainerResponseFilter;
 import jakarta.ws.rs.container.PreMatching;
-import jakarta.ws.rs.core.Feature;
-import jakarta.ws.rs.core.FeatureContext;
-import javax.annotation.Priority;
 import javax.inject.Inject;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,13 +17,10 @@ import org.tillerino.ppaddict.util.MdcUtils.MdcAttributes;
 import tillerino.tillerinobot.RateLimiter;
 
 /** General logging for API. Also sets/logs rate limiter options. */
-@RequiredArgsConstructor(onConstructor = @__(@Inject))
 @Slf4j
-public class ApiLoggingFeature implements Feature {
-    private final Before before;
-    private final After after;
-
+public class ApiLoggingFeature {
     @PreMatching
+    @RequiredArgsConstructor(onConstructor = @__(@Inject))
     public static class SetPath implements ContainerRequestFilter {
         @Override
         public void filter(ContainerRequestContext requestContext) {
@@ -64,13 +59,5 @@ public class ApiLoggingFeature implements Feature {
             }
             MDC.clear();
         }
-    }
-
-    @Override
-    public boolean configure(FeatureContext context) {
-        context.register(SetPath.class);
-        context.register(before);
-        context.register(after);
-        return true;
     }
 }

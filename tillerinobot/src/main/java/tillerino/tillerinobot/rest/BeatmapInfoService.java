@@ -97,12 +97,11 @@ public class BeatmapInfoService implements BeatmapDifficulties {
             info.oppaiOnly = false;
             info.starDiff = estimates.getStarDiff();
 
-            if (requestedAccs.isEmpty()) {
-                requestedAccs.addAll(
-                        Arrays.asList(1.0, .995, .99, .985, .98, .975, .97, .96, .95, .93, .9, .85, .8, .75));
-            }
+            List<Double> accs = requestedAccs.isEmpty()
+                    ? Arrays.asList(1.0, .995, .99, .985, .98, .975, .97, .96, .95, .93, .9, .85, .8, .75)
+                    : requestedAccs;
 
-            for (double acc : requestedAccs) {
+            for (double acc : accs) {
                 info.ppForAcc.put(acc, estimates.getPP(acc));
             }
 

@@ -20,7 +20,9 @@ public class BotApiDefinition extends Application {
             UserByIdService userById,
             BeatmapsService beatmaps,
             AuthenticationFilter authentication,
-            ApiLoggingFeature logging) {
+            ApiLoggingFeature.SetPath setPath,
+            ApiLoggingFeature.Before before,
+            ApiLoggingFeature.After after) {
         super();
 
         resourceInstances.add(botInfo);
@@ -28,7 +30,9 @@ public class BotApiDefinition extends Application {
         resourceInstances.add(userById);
         resourceInstances.add(new DelegatingBeatmapsService(beatmaps));
         resourceInstances.add(authentication);
-        resourceInstances.add(logging);
+        resourceInstances.add(setPath);
+        resourceInstances.add(before);
+        resourceInstances.add(after);
         resourceInstances.add((ContainerResponseFilter) (requestContext, responseContext) -> {
             // allow requests from github page, e.g. swagger UI.
             List<String> origin = requestContext.getHeaders().getOrDefault("Origin", Collections.emptyList());
